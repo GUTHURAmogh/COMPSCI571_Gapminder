@@ -1,0 +1,1577 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gapminder dashboard: economics student or researcher view</title>
+<style>
+
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #333;
+  font: 13px/1.4 Arial, Helvetica, sans-serif;
+}
+
+.dashboard {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 18px 18px;
+}
+
+.header {
+  margin-bottom: 11px;
+}
+
+.header h1 a { font-size: 11px; font-weight: normal; color: #777; margin-left: 12px; text-decoration: underline; }
+.header h1 {
+  margin: 0 0 3px;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.header p {
+  margin: 0;
+  color: #777;
+  font-size: 12px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 13px;
+  row-gap: 8px;
+  margin-bottom: 13px;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #666;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.control select,
+.toolbar button {
+  height: 28px;
+  border: 1px solid #aaa;
+  border-radius: 2px;
+  padding: 3px 6px;
+  background: white;
+  color: #333;
+  font: 12px Arial, Helvetica, sans-serif;
+}
+
+.control select {
+  max-width: 165px;
+}
+
+#country-select {
+  width: 158px;
+}
+
+#inequality-metric {
+  max-width: 168px;
+}
+
+.year-control {
+  gap: 8px;
+}
+
+.year-control input {
+  width: 135px;
+  accent-color: #777;
+  cursor: pointer;
+}
+
+#snapshot-label {
+  min-width: 32px;
+  color: #333;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#reset {
+  cursor: pointer;
+  background: #fafafa;
+}
+
+#reset:hover {
+  background: #eee;
+}
+
+#status {
+  margin-left: auto;
+  color: #777;
+  font-size: 12px;
+}
+
+.control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.control-group .control {
+  margin: 0;
+}
+
+.selection-details {
+  display: inline-block;
+  background: #f7f7f7;
+  border-left: 3px solid #E69F00;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.view-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.12fr)
+    minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.right-views {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.view {
+  min-width: 0;
+}
+
+.view h2 {
+  margin: 0 0 8px;
+  color: #777;
+  font: italic normal 13px/1.4 Arial, Helvetica, sans-serif;
+}
+
+.scatter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 9px;
+}
+
+.scatter-cell,
+.chart-container {
+  min-width: 0;
+}
+
+.scatter-cell svg,
+.chart-container svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-body {
+  position: relative;
+  min-width: 0;
+}
+
+.region-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 3px 0 8px;
+  color: #555;
+  font-size: 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+
+.legend-swatch.legend-selected {
+  border: 2px solid #E69F00;
+  background: #fff;
+}
+
+svg text {
+  font-family: Arial, Helvetica, sans-serif;
+  fill: #555;
+  font-size: 12px;
+}
+
+svg .chart-title {
+  fill: #555;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+svg .axis-caption {
+  fill: #666;
+  font-size: 11.5px;
+}
+
+svg .bar-value {
+  fill: #444;
+  font-size: 11.5px;
+}
+
+svg .domain,
+svg .tick line {
+  stroke: #aaa;
+}
+
+svg .grid-lines .tick line {
+  stroke: #ececec;
+}
+
+svg .grid-lines .domain {
+  display: none;
+}
+
+svg .year-brush .selection {
+  fill: #aaa;
+  fill-opacity: 0.2;
+  stroke: #777;
+}
+
+svg .year-brush .handle {
+  fill: #888;
+}
+
+.metric-summary,
+.chart-note {
+  margin: 5px 0 0;
+  color: #777;
+  font-size: 11.5px;
+}
+
+.instructions {
+  margin: 15px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #ddd;
+  color: #888;
+  font-size: 11px;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+
+  max-width: 260px;
+  padding: 7px 9px;
+
+  background: white;
+  border: 1px solid #aaa;
+  color: #333;
+
+  white-space: pre-line;
+  font: 12px/1.45 Arial, Helvetica, sans-serif;
+}
+
+.error-message {
+  padding: 8px 0;
+  color: #a33;
+}
+
+@media (max-width: 1000px) {
+  .view-grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .right-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  #status {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard {
+    padding: 12px;
+  }
+
+  .right-views,
+  .scatter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .control select {
+    max-width: 145px;
+  }
+
+  .header h1 a { font-size: 11px; font-weight: normal; color: #777; margin-left: 12px; text-decoration: underline; }
+.header h1 {
+    font-size: 18px;
+  }
+}
+
+</style>
+</head>
+<body>
+  <main class="dashboard">
+
+    <header class="header">
+      <h1>Gapminder dashboard: economics student or researcher view <a href="../../index.html">Back to all users</a></h1>
+      <p>GDP per capita and life expectancy, 1800 to 2025. Source: Gapminder FastTrack. Historical and recent values may include estimates.</p>
+    </header>
+
+    <div class="toolbar" aria-label="Dashboard controls">
+
+      <div class="control-group">
+        <label class="control" for="country-select">
+          Country
+          <select id="country-select">
+            <option value="">All countries</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <label class="control year-control" for="snapshot">
+          Year
+          <input
+            id="snapshot"
+            type="range"
+            min="1800"
+            max="2025"
+            value="2025"
+            step="1"
+          >
+          <strong id="snapshot-label">2025</strong>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <label class="control" for="region-filter">
+          Growth region (C)
+          <select id="region-filter">
+            <option value="all">All regions</option>
+            <option value="africa">Africa</option>
+            <option value="asia">Asia</option>
+            <option value="europe">Europe</option>
+            <option value="americas">Americas</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <label class="control" for="start-year">
+          From
+          <select id="start-year"></select>
+        </label>
+
+        <label class="control" for="end-year">
+          To
+          <select id="end-year"></select>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <label class="control" for="inequality-metric">
+          Income gap
+          <select id="inequality-metric">
+            <option value="extreme">Highest / lowest</option>
+            <option value="p9010">90th / 10th percentile</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <button id="reset" type="button">Reset</button>
+      </div>
+
+      <span id="status" role="status">
+        Loading data...
+      </span>
+
+    </div>
+
+    <!-- Selected country details -->
+    <div
+      id="selection-box"
+      class="selection-details"
+      hidden
+    ></div>
+
+    <!-- Charts -->
+    <div class="view-grid">
+
+      <!-- A. Income and life expectancy -->
+      <section
+        class="view view-a"
+        aria-labelledby="view-a-title"
+      >
+        <h2 id="view-a-title">
+          A. Do richer countries also live longer, and does this hold across world regions?
+        </h2>
+
+        <div class="chart-body">
+          <div id="scatterplots" class="scatter-grid"></div>
+        </div>
+      </section>
+
+      <div class="right-views">
+
+        <!-- B. Income disparities -->
+        <section
+          class="view view-b"
+          aria-labelledby="view-b-title"
+        >
+          <h2 id="view-b-title">
+            B. Is the global gap between the richest and poorest countries getting smaller?
+          </h2>
+
+          <div class="chart-body">
+            <div
+              id="inequality-chart"
+              class="chart-container"
+            ></div>
+          </div>
+        </section>
+
+        <!-- C. Economic growth -->
+        <section
+          class="view view-c"
+          aria-labelledby="view-c-title"
+        >
+          <h2 id="view-c-title">
+            C. Which countries grew their GDP per capita the fastest?
+          </h2>
+
+          <div
+            id="growth-chart"
+            class="chart-container"
+          ></div>
+
+          <p id="growth-note" class="chart-note"></p>
+        </section>
+
+      </div>
+    </div>
+
+
+  </main>
+
+  <div
+    id="tooltip"
+    class="tooltip"
+    role="tooltip"
+    hidden
+  ></div>
+
+  <script src="d3.min.js"></script>
+  <script src="data.js"></script>
+  <script>
+const FIRST_YEAR = 1800;
+const LAST_YEAR = 2025;
+const REGIONS = ['africa', 'asia', 'europe', 'americas'];
+const LABELS = { africa: 'Africa', asia: 'Asia', europe: 'Europe', americas: 'Americas' };
+const REGION_COLORS = { africa: '#4E79A7', asia: '#59A14F', europe: '#B07AA1', americas: '#76B7B2' };
+const SELECTED_COLOR = '#E69F00';
+function loadGapminder() {
+  const rows = [];
+  for (const [country, name, region, series] of ECONOMICS_DATA) {
+    for (const [year, gdp, lex] of series) {
+      rows.push({ country, name, region, year, gdp, lex });
+    }
+  }
+  return Promise.resolve(rows);
+}
+
+function calculateIncomeGaps(data) {
+  const years = d3.range(
+    FIRST_YEAR,
+    LAST_YEAR + 1
+  );
+
+  const grouped = d3.group(
+    data,
+    d => d.country
+  );
+  const complete = new Set(
+    [...grouped]
+      .filter(([, rows]) => {
+        const available = new Set(
+          rows.map(d => d.year)
+        );
+
+        return years.every(
+          year => available.has(year)
+        );
+      })
+      .map(([country]) => country)
+  );
+
+  const byYear = d3.group(
+    data.filter(d => complete.has(d.country)),
+    d => d.year
+  );
+
+  return years.map(year => {
+    const sorted = (byYear.get(year) || [])
+      .map(d => d.gdp)
+      .sort(d3.ascending);
+
+    if (sorted.length < 2) return null;
+
+    const low = sorted[0];
+    const high = sorted.at(-1);
+
+    const p10 = d3.quantileSorted(
+      sorted,
+      0.1
+    );
+
+    const p90 = d3.quantileSorted(
+      sorted,
+      0.9
+    );
+
+    return {
+      year,
+      count: sorted.length,
+      extremeRatio: high / low,
+      percentileRatio: p90 / p10,
+      low,
+      high,
+      p10,
+      p90
+    };
+  }).filter(Boolean);
+}
+function calculateGrowth(
+  data,
+  startYear,
+  endYear,
+  region = 'all'
+) {
+  if (endYear <= startYear) return [];
+
+  const grouped = d3.group(
+    data,
+    d => d.country
+  );
+
+  const results = [];
+
+  for (const rows of grouped.values()) {
+    const first = rows.find(
+      d => d.year === startYear
+    );
+
+    const last = rows.find(
+      d => d.year === endYear
+    );
+
+    if (
+      !first ||
+      !last ||
+      (region !== 'all' &&
+       first.region !== region)
+    ) {
+      continue;
+    }
+
+    results.push({
+      country: first.country,
+      name: first.name,
+      region: first.region,
+      startGDP: first.gdp,
+      endGDP: last.gdp,
+      growth:
+        (last.gdp / first.gdp - 1) * 100
+    });
+  }
+
+  return results.sort(
+    (a, b) =>
+      d3.descending(a.growth, b.growth)
+  );
+}
+const formatMoney = d3.format('$,.0f');
+const formatRatio = d3.format(',.1f');
+const formatPercent = d3.format(',.1f');
+
+const el = document.getElementById('tooltip');
+function showTooltip(event, lines) {
+  el.textContent = lines.join('\n');
+  el.hidden = false;
+  moveTooltip(event);
+}
+function moveTooltip(event) {
+  if (el.hidden) return;
+  const x = Math.max(12, Math.min(event.clientX + 14, window.innerWidth - 268));
+  const y = Math.max(12, Math.min(event.clientY + 14, window.innerHeight - 155));
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+}
+function hideTooltip() { el.hidden = true; }
+
+
+
+
+function drawScatter(
+  data,
+  year,
+  selectedCountry,
+  onSelect
+) {
+  const host = d3.select('#scatterplots');
+  host.selectAll('*').remove();
+
+  const valid = data.filter(
+    d => d.lex != null && d.gdp > 0
+  );
+
+  const snapshot = valid.filter(
+    d => d.year === year
+  );
+
+  const W = 360;
+  const H = 235;
+
+  const m = {
+    top: 28,
+    right: 13,
+    bottom: 47,
+    left: 52
+  };
+  const x = d3.scaleLog()
+    .domain(d3.extent(valid, d => d.gdp))
+    .nice()
+    .range([m.left, W - m.right]);
+
+  const maxLife =
+    Math.ceil(d3.max(valid, d => d.lex) / 10) * 10;
+
+  const y = d3.scaleLinear()
+    .domain([0, Math.max(90, maxLife)])
+    .range([H - m.bottom, m.top]);
+
+
+  for (const region of REGIONS) {
+    const rows = snapshot
+      .filter(d => d.region === region)
+      .sort((a, b) =>
+        (a.country === selectedCountry) -
+        (b.country === selectedCountry)
+      );
+
+    const svg = host.append('div')
+      .attr('class', 'scatter-cell')
+      .append('svg')
+      .attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img')
+      .attr(
+        'aria-label',
+        `${LABELS[region]} GDP and life expectancy in ${year}`
+      );
+    svg.append('text')
+      .attr('class', 'chart-title')
+      .attr('x', W / 2)
+      .attr('y', 17)
+      .attr('text-anchor', 'middle')
+      .text(`${LABELS[region]} (${rows.length})`);
+    svg.append('g')
+      .attr('class', 'grid-lines')
+      .attr(
+        'transform',
+        `translate(${m.left},0)`
+      )
+      .call(
+        d3.axisLeft(y)
+          .ticks(4)
+          .tickSize(
+            -(W - m.left - m.right)
+          )
+          .tickFormat('')
+      )
+      .call(g =>
+        g.select('.domain').remove()
+      );
+    svg.append('g')
+      .attr(
+        'transform',
+        `translate(0,${H - m.bottom})`
+      )
+      .call(
+        d3.axisBottom(x)
+          .ticks(4)
+          .tickFormat(
+            v => `$${d3.format('~s')(v)}`
+          )
+      );
+    svg.append('g')
+      .attr(
+        'transform',
+        `translate(${m.left},0)`
+      )
+      .call(
+        d3.axisLeft(y).ticks(4)
+      );
+    svg.append('text')
+      .attr('class', 'axis-caption')
+      .attr('x', W / 2)
+      .attr('y', H - 7)
+      .attr('text-anchor', 'middle')
+      .text(
+        'GDP per capita (PPP $, log scale)'
+      );
+    svg.append('text')
+      .attr('class', 'axis-caption')
+      .attr(
+        'transform',
+        `translate(13,${H / 2}) rotate(-90)`
+      )
+      .attr('text-anchor', 'middle')
+      .text('Life expectancy (years)');
+    svg.append('g')
+      .selectAll('circle')
+      .data(rows, d => d.country)
+      .join('circle')
+
+      .attr('cx', d => x(d.gdp))
+      .attr('cy', d => y(d.lex))
+
+      .attr('r', d =>
+        d.country === selectedCountry
+          ? 6.2
+          : 3.2
+      )
+      .attr('fill', d =>
+        REGION_COLORS[d.region]
+      )
+      .attr('opacity', d =>
+        selectedCountry &&
+        d.country !== selectedCountry
+          ? 0.3
+          : 0.8
+      )
+      .attr('stroke', d =>
+        d.country === selectedCountry
+          ? SELECTED_COLOR
+          : '#ffffff'
+      )
+
+      .attr('stroke-width', d =>
+        d.country === selectedCountry
+          ? 3
+          : 0.4
+      )
+
+      .attr('role', 'button')
+      .attr('tabindex', 0)
+
+      .attr('aria-label', d =>
+        `Select ${d.name}`
+      )
+
+      .style('cursor', 'pointer')
+
+      .on('pointerenter', (event, d) => {
+        showTooltip(event, [
+          `${d.name} (${LABELS[d.region]})`,
+          `Year: ${d.year}`,
+          `GDP per capita: ${formatMoney(d.gdp)}`,
+          `Life expectancy: ${d.lex.toFixed(1)} years`
+        ]);
+      })
+
+      .on('pointermove', moveTooltip)
+      .on('pointerleave', hideTooltip)
+
+      .on('click', (_, d) =>
+        onSelect(d.country)
+      )
+
+      .on('keydown', (event, d) => {
+        if (
+          event.key === 'Enter' ||
+          event.key === ' '
+        ) {
+          event.preventDefault();
+          onSelect(d.country);
+        }
+      });
+  }
+}
+
+
+
+
+function drawInequality(
+  data,
+  { startYear, endYear, year, metric, onBrush }
+) {
+  const host = d3.select('#inequality-chart');
+  host.selectAll('*').remove();
+
+  const rows = data.filter(
+    d => d.year >= startYear && d.year <= endYear
+  );
+
+  if (rows.length < 2) {
+    host.append('p').text(
+      'Not enough data for this period.'
+    );
+    return;
+  }
+
+  const field = metric === 'p9010'
+    ? 'percentileRatio'
+    : 'extremeRatio';
+
+  const W = 620;
+  const H = 280;
+
+  const m = {
+    top: 19,
+    right: 20,
+    bottom: 44,
+    left: 62
+  };
+
+  const svg = host.append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('role', 'img')
+    .attr(
+      'aria-label',
+      `Income-gap ratios, ${startYear} to ${endYear}`
+    );
+  const x = d3.scaleLinear()
+    .domain([startYear, endYear])
+    .range([m.left, W - m.right]);
+
+  const y = d3.scaleLinear()
+    .domain([0, d3.max(rows, d => d[field])])
+    .nice()
+    .range([H - m.bottom, m.top]);
+  svg.append('g')
+    .attr('class', 'grid-lines')
+    .attr('transform', `translate(${m.left},0)`)
+    .call(
+      d3.axisLeft(y)
+        .ticks(4)
+        .tickSize(-(W - m.left - m.right))
+        .tickFormat('')
+    )
+    .call(g => g.select('.domain').remove());
+  svg.append('g')
+    .attr(
+      'transform',
+      `translate(0,${H - m.bottom})`
+    )
+    .call(
+      d3.axisBottom(x)
+        .ticks(6)
+        .tickFormat(d3.format('d'))
+    );
+  svg.append('g')
+    .attr('transform', `translate(${m.left},0)`)
+    .call(
+      d3.axisLeft(y)
+        .ticks(4)
+        .tickFormat(d => `${d}×`)
+    );
+  svg.append('path')
+    .datum(rows)
+    .attr(
+      'd',
+      d3.line()
+        .x(d => x(d.year))
+        .y(d => y(d[field]))
+    )
+    .attr('fill', 'none')
+    .attr('stroke', '#777')
+    .attr('stroke-width', 2)
+    .attr('pointer-events', 'none');
+  const current = rows.find(
+    d => d.year === year
+  );
+
+  if (current) {
+
+    svg.append('line')
+      .attr('x1', x(year))
+      .attr('x2', x(year))
+      .attr('y1', m.top)
+      .attr('y2', H - m.bottom)
+      .attr('stroke', '#e8a000')
+      .attr('stroke-width', 1.4)
+      .attr('pointer-events', 'none');
+
+    svg.append('circle')
+      .attr('cx', x(year))
+      .attr('cy', y(current[field]))
+      .attr('r', 5)
+      .attr('fill', '#e8a000')
+      .attr('stroke', 'white')
+      .attr('stroke-width', 1)
+      .attr('pointer-events', 'none');
+
+  }
+  const brush = d3.brushX()
+    .extent([
+      [m.left, m.top],
+      [W - m.right, H - m.bottom]
+    ])
+    .on('end', event => {
+
+      if (!event.sourceEvent || !event.selection) {
+        return;
+      }
+
+      const [a, b] = event.selection.map(x.invert);
+
+      const start = Math.max(
+        startYear,
+        Math.round(a)
+      );
+
+      const end = Math.min(
+        endYear,
+        Math.round(b)
+      );
+
+      if (end > start) {
+        onBrush(start, end);
+      }
+    });
+
+  svg.append('g')
+    .attr('class', 'year-brush')
+    .call(brush);
+  svg.append('g')
+    .selectAll('circle')
+    .data(rows)
+    .join('circle')
+
+    .attr('cx', d => x(d.year))
+    .attr('cy', d => y(d[field]))
+    .attr('r', 3.5)
+    .attr('fill', 'transparent')
+
+    .on('pointerenter', (event, d) => {
+
+      showTooltip(event, [
+        `Year: ${d.year}`,
+        `Income ratio: ${formatRatio(d[field])}×`,
+
+        ...(field === 'extremeRatio'
+          ? [
+              `Highest GDP per capita: ${formatMoney(d.high)}`,
+              `Lowest GDP per capita: ${formatMoney(d.low)}`
+            ]
+          : [
+              `90th percentile: ${formatMoney(d.p90)}`,
+              `10th percentile: ${formatMoney(d.p10)}`
+            ]
+        ),
+
+        `Countries: ${d.count}`
+      ]);
+    })
+
+    .on('pointermove', moveTooltip)
+    .on('pointerleave', hideTooltip);
+  svg.append('text')
+    .attr('class', 'axis-caption')
+    .attr('x', W / 2)
+    .attr('y', H - 5)
+    .attr('text-anchor', 'middle')
+    .text('Year');
+
+  svg.append('text')
+    .attr('class', 'axis-caption')
+    .attr(
+      'transform',
+      `translate(15,${H / 2}) rotate(-90)`
+    )
+    .attr('text-anchor', 'middle')
+    .text('Income ratio');
+  host.append('p')
+    .attr('class', 'metric-summary')
+    .text(
+      `${field === 'extremeRatio'
+        ? 'Highest / lowest'
+        : '90th / 10th percentile'
+      } · ${rows[0].count} comparable countries · ` +
+      'drag to choose years'
+    );
+}
+
+
+
+
+function drawGrowth(
+  sorted,
+  selectedCountry,
+  onSelect
+) {
+  const host = d3.select('#growth-chart');
+  host.selectAll('*').remove();
+
+  if (!sorted.length) {
+    host.append('p').text(
+      'No countries have values for both selected years.'
+    );
+    return;
+  }
+  const top = sorted.slice(0, 10)
+    .map((d, i) => ({
+      ...d,
+      rank: i + 1
+    }));
+
+  const selected = sorted.find(
+    d => d.country === selectedCountry
+  );
+  if (
+    selected &&
+    !top.some(d =>
+      d.country === selectedCountry
+    )
+  ) {
+    top.push({
+      ...selected,
+      rank: sorted.indexOf(selected) + 1,
+      extra: true
+    });
+  }
+  const legend = host.append('div')
+    .attr('class', 'region-legend');
+
+  for (const region of REGIONS) {
+    const item = legend.append('span')
+      .attr('class', 'legend-item');
+
+    item.append('span')
+      .attr('class', 'legend-swatch')
+      .style(
+        'background-color',
+        REGION_COLORS[region]
+      );
+
+    item.append('span')
+      .text(LABELS[region]);
+  }
+  if (selectedCountry) {
+    const item = legend.append('span')
+      .attr('class', 'legend-item');
+
+    item.append('span')
+      .attr(
+        'class',
+        'legend-swatch legend-selected'
+      );
+
+    item.append('span')
+      .text('Selected country');
+  }
+
+
+  const W = 620;
+  const H = top.length === 11 ? 360 : 330;
+
+  const m = {
+    top: 12,
+    right: 105,
+    bottom: 43,
+    left: 169
+  };
+
+  const svg = host.append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('role', 'img')
+    .attr(
+      'aria-label',
+      'Top GDP per capita growth rankings'
+    );
+  const x = d3.scaleLinear()
+    .domain([
+      Math.min(
+        0,
+        d3.min(top, d => d.growth)
+      ),
+      Math.max(
+        1,
+        d3.max(top, d => d.growth)
+      )
+    ])
+    .nice()
+    .range([
+      m.left,
+      W - m.right
+    ]);
+  const y = d3.scaleBand()
+    .domain(top.map(d => d.country))
+    .range([
+      m.top,
+      H - m.bottom
+    ])
+    .padding(0.24);
+  svg.append('g')
+    .attr(
+      'transform',
+      `translate(0,${H - m.bottom})`
+    )
+    .call(
+      d3.axisBottom(x)
+        .ticks(5)
+        .tickFormat(d =>
+          `${d3.format('~s')(d)}%`
+        )
+    );
+  svg.append('g')
+    .attr(
+      'transform',
+      `translate(${m.left},0)`
+    )
+    .call(
+      d3.axisLeft(y)
+        .tickSize(0)
+        .tickFormat(code => {
+          const row = top.find(
+            d => d.country === code
+          );
+
+          const name = row.name.length > 22
+            ? `${row.name.slice(0, 20)}…`
+            : row.name;
+
+          return `${
+            row.extra ? '↳ ' : ''
+          }${name}`;
+        })
+    )
+    .call(g =>
+      g.select('.domain').remove()
+    );
+  svg.append('line')
+    .attr('x1', x(0))
+    .attr('x2', x(0))
+    .attr('y1', m.top)
+    .attr('y2', H - m.bottom)
+    .attr('stroke', '#999');
+  svg.append('g')
+    .selectAll('rect')
+    .data(top, d => d.country)
+    .join('rect')
+
+    .attr('x', d =>
+      Math.min(x(0), x(d.growth))
+    )
+
+    .attr('y', d =>
+      y(d.country)
+    )
+
+    .attr('width', d =>
+      Math.max(
+        1,
+        Math.abs(x(d.growth) - x(0))
+      )
+    )
+
+    .attr('height', y.bandwidth())
+    .attr('fill', d =>
+      REGION_COLORS[d.region]
+    )
+    .attr('stroke', d =>
+      d.country === selectedCountry
+        ? SELECTED_COLOR
+        : 'none'
+    )
+
+    .attr('stroke-width', d =>
+      d.country === selectedCountry
+        ? 3
+        : 0
+    )
+
+    .attr('opacity', d =>
+    d.country === selectedCountry ? 1 : 0.85
+  )
+
+    .attr('role', 'button')
+    .attr('tabindex', 0)
+
+    .attr('aria-label', d =>
+      `Select ${d.name}`
+    )
+
+    .style('cursor', 'pointer')
+
+    .on('pointerenter', (event, d) => {
+      showTooltip(event, [
+        `${d.name} (${LABELS[d.region]})`,
+        `Rank: ${d.rank}`,
+        `Starting GDP per capita: ${formatMoney(d.startGDP)}`,
+        `Ending GDP per capita: ${formatMoney(d.endGDP)}`,
+        `Total growth: ${formatPercent(d.growth)}%`
+      ]);
+    })
+
+    .on('pointermove', moveTooltip)
+    .on('pointerleave', hideTooltip)
+
+    .on('click', (_, d) =>
+      onSelect(d.country)
+    )
+
+    .on('keydown', (event, d) => {
+      if (
+        event.key === 'Enter' ||
+        event.key === ' '
+      ) {
+        event.preventDefault();
+        onSelect(d.country);
+      }
+    });
+  svg.append('g')
+    .selectAll('text')
+    .data(top)
+    .join('text')
+
+    .attr('class', 'bar-value')
+
+    .attr('x', d =>
+      x(d.growth) +
+      (d.growth >= 0 ? 5 : -5)
+    )
+
+    .attr('y', d =>
+      y(d.country) +
+      y.bandwidth() / 2
+    )
+
+    .attr('dy', '0.32em')
+
+    .attr('text-anchor', d =>
+      d.growth >= 0
+        ? 'start'
+        : 'end'
+    )
+
+    .text(d =>
+      `${d3.format(',.0f')(d.growth)}%`
+    );
+  svg.append('text')
+    .attr('class', 'axis-caption')
+
+    .attr(
+      'x',
+      (m.left + W - m.right) / 2
+    )
+
+    .attr('y', H - 5)
+    .attr('text-anchor', 'middle')
+    .text('Total GDP per capita growth (%)');
+}
+
+
+
+
+
+
+
+const state = {
+  year: LAST_YEAR,
+  startYear: FIRST_YEAR,
+  endYear: LAST_YEAR,
+  region: 'all',
+  metric: 'extreme',
+  selectedCountry: ''
+};
+
+let observations = [];
+let incomeGaps = [];
+let countries = [];
+
+
+function initializeControls() {
+  d3.select('#start-year')
+    .selectAll('option')
+    .data(d3.range(FIRST_YEAR, LAST_YEAR))
+    .join('option')
+    .attr('value', d => d)
+    .text(d => d);
+  d3.select('#end-year')
+    .selectAll('option')
+    .data(d3.range(FIRST_YEAR + 1, LAST_YEAR + 1))
+    .join('option')
+    .attr('value', d => d)
+    .text(d => d);
+  d3.select('#country-select')
+    .selectAll('option.country-option')
+    .data(countries)
+    .join('option')
+    .attr('class', 'country-option')
+    .attr('value', d => d.country)
+    .text(d => d.name);
+}
+
+
+function syncControls() {
+
+  d3.select('#snapshot')
+    .attr('min', state.startYear)
+    .attr('max', state.endYear)
+    .property('value', state.year);
+
+  d3.select('#snapshot-label')
+    .text(state.year);
+
+  d3.select('#start-year')
+    .property('value', state.startYear);
+
+  d3.select('#end-year')
+    .property('value', state.endYear);
+
+  d3.select('#region-filter')
+    .property('value', state.region);
+
+  d3.select('#inequality-metric')
+    .property('value', state.metric);
+
+  d3.select('#country-select')
+    .property('value', state.selectedCountry);
+}
+
+
+function selectCountry(code) {
+
+  state.selectedCountry =
+    state.selectedCountry === code ? '' : code;
+
+  render();
+}
+
+
+function updatePeriod(start, end) {
+
+  if (end <= start) return;
+
+  state.startYear = start;
+  state.endYear = end;
+
+  state.year = Math.max(
+    start,
+    Math.min(end, state.year)
+  );
+
+  render();
+}
+
+
+function render() {
+
+  syncControls();
+
+  const growth = calculateGrowth(
+    observations,
+    state.startYear,
+    state.endYear,
+    state.region
+  );
+  drawScatter(
+    observations,
+    state.year,
+    state.selectedCountry,
+    selectCountry
+  );
+  drawInequality(incomeGaps, {
+    startYear: state.startYear,
+    endYear: state.endYear,
+    year: state.year,
+    metric: state.metric,
+    onBrush: updatePeriod
+  });
+  drawGrowth(
+    growth,
+    state.selectedCountry,
+    selectCountry
+  );
+  const chosen = countries.find(
+    d => d.country === state.selectedCountry
+  );
+
+  const snapshot = observations.find(
+    d =>
+      d.country === state.selectedCountry &&
+      d.year === state.year
+  );
+
+  const selection = d3.select('#selection-box');
+
+  selection.property('hidden', !chosen);
+
+  if (chosen) {
+
+    selection.text([
+      chosen.name,
+      LABELS[chosen.region],
+
+      snapshot
+        ? `GDP per capita: ${formatMoney(snapshot.gdp)}`
+        : 'GDP unavailable',
+
+      snapshot?.lex != null
+        ? `Life expectancy: ${snapshot.lex.toFixed(1)} years`
+        : 'Life expectancy unavailable'
+
+    ].join(' · '));
+  }
+  const scatterCount = observations.filter(
+    d =>
+      d.year === state.year &&
+      d.lex != null
+  ).length;
+
+  d3.select('#status').text(
+    `A: ${scatterCount} of ${countries.length} countries (${state.year})`
+  );
+  d3.select('#growth-note').text(
+    `Period: ${state.startYear} to ${state.endYear} · ` +
+    `${growth.length} countries with values at both endpoints`
+  );
+}
+
+
+function bindControls() {
+  d3.select('#snapshot')
+    .on('input', function () {
+      state.year = Number(this.value);
+      render();
+    });
+  d3.select('#start-year')
+    .on('change', function () {
+
+      const start = Number(this.value);
+
+      updatePeriod(
+        start,
+        Math.max(state.endYear, start + 1)
+      );
+
+    });
+  d3.select('#end-year')
+    .on('change', function () {
+
+      const end = Number(this.value);
+
+      updatePeriod(
+        Math.min(state.startYear, end - 1),
+        end
+      );
+
+    });
+  d3.select('#region-filter')
+    .on('change', function () {
+      state.region = this.value;
+      render();
+    });
+  d3.select('#inequality-metric')
+    .on('change', function () {
+      state.metric = this.value;
+      render();
+    });
+  d3.select('#country-select')
+    .on('change', function () {
+      state.selectedCountry = this.value;
+      render();
+    });
+  d3.select('#reset')
+    .on('click', () => {
+
+      Object.assign(state, {
+        year: LAST_YEAR,
+        startYear: FIRST_YEAR,
+        endYear: LAST_YEAR,
+        region: 'all',
+        metric: 'extreme',
+        selectedCountry: ''
+      });
+
+      render();
+    });
+}
+
+
+async function main() {
+
+  try {
+
+    observations = await loadGapminder();
+
+    incomeGaps = calculateIncomeGaps(
+      observations
+    );
+
+    countries = Array.from(
+      d3.group(observations, d => d.country),
+
+      ([country, rows]) => ({
+        country,
+        name: rows[0].name,
+        region: rows[0].region
+      })
+    ).sort(
+      (a, b) => a.name.localeCompare(b.name)
+    );
+
+    initializeControls();
+    bindControls();
+    render();
+
+  } catch (error) {
+
+    console.error(error);
+
+    d3.select('#status')
+      .text(`Data error: ${error.message}`);
+
+    d3.select('#scatterplots')
+      .append('p')
+      .attr('class', 'error-message')
+      .text(
+        'Unable to load the dashboard data.'
+      );
+  }
+}
+
+main();
+
+</script>
+</body>
+</html>
