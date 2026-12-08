@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gapminder dashboard: public health policy analyst view</title>
+<!-- Team 21 final dashboard, public health policy analyst view. D3 v7 + SVG, data: Gapminder Fast Track.
+     Laid out for 1280 x 800 and scaled to fit the browser window. Colour: grey for context plus one
+     Okabe-Ito orange for the focus. Runs offline: open this file in a browser, no server needed. -->
+<script src="d3.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root { --focus:#E69F00; --ctx:#707070; --band:#e8e8e8; --ink:#333; --mid:#777; }
+  html { overflow:hidden; } body { margin:0; font-family: Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; }
+  #app { width: 1280px; height: 800px; transform-origin: 0 0; padding: 10px 16px; box-sizing: border-box; position: relative; overflow: hidden; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  h1 a { font-size: 11px; font-weight: normal; color: var(--mid); margin-left: 12px; }
+  .sub { font-size: 11px; color: var(--mid); }
+  .controls { display:flex; align-items:center; gap:30px; margin:8px 0 3px; font-size:12px; }
+  .controls label { color: var(--mid); margin-right: 6px; }
+  select, input[type=text] { font: 12px Arial; padding: 3px 4px; border:1px solid #999; border-radius:3px; }
+  input[type=range] { width: 230px; vertical-align: middle; accent-color: #666; }
+  #yearLabel { font-weight: bold; display:inline-block; width:34px; }
+  button { font: 12px Arial; padding: 3px 10px; border:1px solid #999; background:#f6f6f6; border-radius:3px; cursor:pointer; }
+  #count { color: var(--mid); margin-left:auto; }
+  .history { font-size: 11px; color: var(--mid); margin: 3px 0 2px; min-height: 18px; }
+  .chip { display:inline-block; border:1px solid #bbb; border-radius:10px; padding:1px 8px; margin-right:4px; cursor:pointer; color:var(--ink); background:#fafafa; }
+  .chip.cur { border-color: #555; background: #eee; font-weight: bold; }
+  .cols { display:flex; gap: 20px; }
+  .col { width: 614px; }
+  .view h2 { font-size: 12.5px; font-weight: normal; font-style: italic; color: var(--mid); margin: 6px 0 0; }
+  .axis text { font-size: 10px; fill: var(--ink); }
+  .axis path, .axis line { stroke: #555; }
+  .lab { font-size: 11px; fill: var(--ink); }
+  .leg { font-size: 10.5px; fill: var(--ink); }
+  #barsBox { height: 206px; overflow-y: auto; border-bottom: 1px solid #ddd; }
+  #tip { position:absolute; pointer-events:none; background:#fff; border:1px solid #999; padding:5px 7px; font-size:11px; display:none; line-height:1.35; }
+  .foot { font-size: 10.5px; color: var(--mid); position: absolute; bottom: 8px; left: 16px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Gapminder dashboard: public health analyst view<a href="../../index.html">Back to all users</a></h1>
+  <div class="sub">Life expectancy and income (GDP per person) for 193 countries, 1800 to 2025, from Gapminder. Each number is one estimate per country per year, with no error range.</div>
+  <div class="controls">
+    <span id="c1"><label for="country">Country</label><input id="country" type="text" list="countryList" value="" placeholder="Type a country name" size="18"><datalist id="countryList"></datalist></span>
+    <span id="c2"><label for="year">Year</label><input id="year" type="range" min="1800" max="2025" step="1" value="2025"> <span id="yearLabel">2025</span></span>
+    <span id="c3"><label for="region">Region</label><select id="region"><option value="all">All regions</option><option value="africa">Africa</option><option value="americas">Americas</option><option value="asia">Asia</option><option value="europe">Europe</option></select></span>
+    <button id="reset">Reset</button>
+    <span id="count"></span>
+  </div>
+  <div class="history" id="history"></div>
+  <div class="cols">
+    <div class="col">
+      <div class="view"><h2>A. Which countries live shorter lives than others with about the same income?</h2><svg id="scatter" width="614" height="336"></svg></div>
+      <div class="view"><h2 id="bTitle">B. All countries in A, shortest lives first</h2>
+        <div id="bInfo" class="sub" style="margin:2px 0 2px"></div><div id="barsBox"><svg id="bars" width="596"></svg></div><svg id="barAxis" width="596" height="32"></svg></div>
+    </div>
+    <div class="col">
+      <div class="view"><h2 id="cTitle"></h2><svg id="lines" width="614" height="250"></svg></div>
+      <div class="view"><h2 id="dTitle"></h2><svg id="change" width="614" height="196"></svg></div>
+      <svg id="overview" width="614" height="48"></svg>
+    </div>
+  </div>
+  <div class="foot">How to use it: drag across A to pick an income range (Esc clears it). Click a dot or a bar to pick a country. Click an orange bar in D to go to that year. Drag on the strip under D to zoom C and D.</div>
+  <div id="tip"></div>
+</div>
+<script>
+// Grey for context plus one colour for the focus (Okabe-Ito orange).
+const FOCUS = "#E69F00", CTX = "#707070", BAND = "#e8e8e8";
+const RN = {africa:"Africa", americas:"Americas", asia:"Asia", europe:"Europe"};
+const C = GAPMINDER.map(c => { const m = new Map(); c.years.forEach((y,i)=>m.set(y,{lex:c.lex[i],gdp:c.gdp[i]})); return {...c, at:m}; });
+const byId = new Map(C.map(c=>[c.id,c]));
+const fmt = d3.format(",");
+const T = 300;   // transition length (ms)
+
+const S = { year: 2025, region: "all", band: null, sel: null, win: [1950, 2025] };
+const history = [];
+
+// region averages (unweighted mean of the region's countries) per year
+const regAvg = {};
+for (const r of Object.keys(RN)) {
+  regAvg[r] = d3.range(1800, 2026).map(y => ({ year: y,
+    v: d3.mean(C.filter(c => c.region === r), c => c.at.get(y)?.lex) }));
+}
+
+d3.select("#countryList").selectAll("option").data(C.slice().sort((a,b)=>d3.ascending(a.name,b.name)))
+  .join("option").attr("value", d => d.name);
+
+// ---------------------------------------------------------------- A: scatterplot
+const sv = d3.select("#scatter"), mA = {t:20, r:12, b:42, l:48};
+const wA = 614 - mA.l - mA.r, hA = 336 - mA.t - mA.b;
+const gA = sv.append("g").attr("transform", `translate(${mA.l},${mA.t})`);
+// fixed axes that hold every country in every year (GDP $316 to $476k, life expectancy 1 to 86),
+// so dots never leave the chart and the axes do not jump when the year changes
+const x = d3.scaleLog().domain([300, 500000]).range([0, wA]);
+const y = d3.scaleLinear().domain([0, 90]).range([hA, 0]);
+gA.append("g").attr("class","axis").attr("transform",`translate(0,${hA})`)
+  .call(d3.axisBottom(x).tickValues([500,1000,2000,5000,10000,20000,50000,100000,200000]).tickFormat(d => "$" + d3.format("~s")(d)));
+gA.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(9));
+gA.append("text").attr("class","lab").attr("x", wA/2).attr("y", hA+34).attr("text-anchor","middle")
+  .text("Income: GDP per person (2021 dollars, adjusted for living costs, log scale)");
+gA.append("text").attr("class","lab").attr("transform","rotate(-90)").attr("x",-hA/2).attr("y",-34).attr("text-anchor","middle")
+  .text("Life expectancy (years)");
+const brushA = d3.brushX().extent([[0,0],[wA,hA]]).on("end", e => {
+  if (!e.sourceEvent) return;
+  S.band = e.selection ? e.selection.map(x.invert) : null; push(); render();
+});
+const gBrush = gA.append("g").attr("class","brush").call(brushA);
+gBrush.select(".selection").attr("fill", BAND).attr("fill-opacity", 1).attr("stroke", "#999");
+const gDots = gA.append("g");
+const selLabel = gA.append("text").attr("class","lab").attr("font-weight","bold");
+const bandLabel = gA.append("text").attr("class","leg").attr("text-anchor","middle").attr("y",-6).attr("fill","#555");
+const legA = gA.append("g").attr("transform", `translate(${wA-140},${hA-54})`);
+function drawLegA() {
+  legA.selectAll("*").remove();
+  const items = S.band ? [[FOCUS,"Selected country",1,true],[CTX,"In your income range"],[CTX,"Outside it (faded)",0.25]]
+                       : [[FOCUS,"Selected country",1,true],[CTX,"Other countries"]];
+  items.forEach(([c,t,o,ring],i)=>{
+    legA.append("circle").attr("cx",5).attr("cy",i*16).attr("r",4.5).attr("fill",c).attr("opacity",o||1)
+      .attr("stroke", ring ? "#222" : "none").attr("stroke-width", 1.3);
+    legA.append("text").attr("class","leg").attr("x",15).attr("y",i*16+4).text(t);
+  });
+}
+
+// ---------------------------------------------------------------- B: sorted bars in band
+const bx = d3.scaleLinear().domain([0, 90]).range([150, 560]);
+d3.select("#barAxis").append("g").attr("class","axis").attr("transform","translate(0,1)")
+  .call(d3.axisBottom(bx).ticks(9));
+d3.select("#barAxis").append("text").attr("class","lab").attr("x",355).attr("y",30).attr("text-anchor","middle").attr("id","bAxisLab");
+
+// ---------------------------------------------------------------- C, D: timelines with shared x
+const mT = {l:48, r:128};
+const wT = 614 - mT.l - mT.r;
+const xt = d3.scaleLinear().range([0, wT]);
+const gC = d3.select("#lines").append("g").attr("transform", `translate(${mT.l},12)`);
+const hC = 210;
+const yc = d3.scaleLinear().range([hC, 0]);
+const gCx = gC.append("g").attr("class","axis").attr("transform",`translate(0,${hC})`);
+const gCy = gC.append("g").attr("class","axis");
+gC.append("text").attr("class","lab").attr("transform","rotate(-90)").attr("x",-hC/2).attr("y",-34).attr("text-anchor","middle").text("Life expectancy (years)");
+const yrC = gC.append("rect").attr("fill", BAND).attr("y",0).attr("height",hC).attr("width",6);
+const lineReg = gC.append("path").attr("fill","none").attr("stroke",CTX).attr("stroke-width",1.8).attr("stroke-dasharray","6 3");
+const lineSel = gC.append("path").attr("fill","none").attr("stroke",FOCUS).attr("stroke-width",2.6);
+const legC = gC.append("g").attr("transform",`translate(${wT+14},16)`);
+
+const gD = d3.select("#change").append("g").attr("transform", `translate(${mT.l},8)`);
+const hD = 160;
+const yd = d3.scaleLinear().domain([-4, 4]).range([hD, 0]);
+const gDx = gD.append("g").attr("class","axis").attr("transform",`translate(0,${hD})`);
+const gDy = gD.append("g").attr("class","axis");
+gD.append("text").attr("class","lab").attr("transform","rotate(-90)").attr("x",-hD/2).attr("y",-34).attr("text-anchor","middle").text("Change from year before");
+const yrD = gD.append("rect").attr("fill", BAND).attr("y",0).attr("height",hD).attr("width",6);
+const gBars = gD.append("g");
+const dAxis = g => g.call(d3.axisLeft(yd).ticks(6).tickFormat(d => d > 0 ? "+" + d : d));
+gD.append("line").attr("x1",0).attr("x2",wT).attr("y1",hD/2).attr("y2",hD/2).attr("stroke","#555");
+const legD = gD.append("g").attr("transform",`translate(${wT+14},30)`);
+[[CTX,"Went up"],[FOCUS,"Went down"],[null,"(click an orange bar"],[null,"to go to that year)"]].forEach(([c,t],i)=>{
+  if (c) legD.append("rect").attr("x",0).attr("y",i*16-8).attr("width",10).attr("height",10).attr("fill",c);
+  legD.append("text").attr("class","leg").attr("x", c ? 15 : 0).attr("y",i*16+1).text(t);
+});
+
+// ---------------------------------------------------------------- overview (overview + detail)
+const go = d3.select("#overview").append("g").attr("transform", `translate(${mT.l},4)`);
+const xo = d3.scaleLinear().domain([1800, 2025]).range([0, wT]);
+const yo = d3.scaleLinear().domain([0, 90]).range([26, 0]);
+go.append("rect").attr("width",wT).attr("height",26).attr("fill","none").attr("stroke","#bbb");
+const oLine = go.append("path").attr("fill","none").attr("stroke",FOCUS).attr("stroke-width",1.3);
+go.append("g").attr("class","axis").attr("transform","translate(0,26)").call(d3.axisBottom(xo).ticks(8).tickFormat(d3.format("d")).tickSize(3));
+go.append("text").attr("class","leg").attr("x",wT+14).attr("y",11).text("All years. Drag");
+go.append("text").attr("class","leg").attr("x",wT+14).attr("y",24).text("here to zoom C, D");
+const brushO = d3.brushX().extent([[0,0],[wT,26]]).on("brush end", e => {
+  if (!e.sourceEvent) return;
+  // a click without a drag would clear the window, so put it back
+  if (!e.selection) { if (e.type === "end") gBO.call(brushO.move, S.win.map(xo)); return; }
+  const w = e.selection.map(xo.invert).map(Math.round);
+  if (w[1] - w[0] < 5) return;
+  S.win = w; renderTime();
+});
+const gBO = go.append("g").call(brushO);
+gBO.select(".selection").attr("fill", "#999").attr("fill-opacity", .25);
+
+// ---------------------------------------------------------------- helpers
+function rowsForYear() {
+  return C.filter(c => c.at.has(S.year) && (S.region === "all" || c.region === S.region))
+          .map(c => ({c, ...c.at.get(S.year)}));
+}
+function inBand(d) { return !S.band || (d.gdp >= S.band[0] && d.gdp <= S.band[1]); }
+function select(id) { S.sel = id; const c = byId.get(id); d3.select("#country").property("value", c ? c.name : ""); push(); render(); }
+function push() {
+  const snap = JSON.parse(JSON.stringify(S));
+  if (history.length && JSON.stringify(history[history.length-1]) === JSON.stringify(snap)) return;
+  history.push(snap); if (history.length > 5) history.shift();
+}
+function restore(s) { Object.assign(S, JSON.parse(JSON.stringify(s))); syncControls(); render(); }
+function syncControls() {
+  d3.select("#year").property("value", S.year); d3.select("#yearLabel").text(S.year);
+  d3.select("#region").property("value", S.region);
+  d3.select("#country").property("value", S.sel ? byId.get(S.sel).name : "");
+  gBrush.call(brushA.move, S.band ? S.band.map(x) : null);
+  gBO.call(brushO.move, S.win.map(xo));
+}
+function tip(e, html, dy) {
+  const r = document.getElementById("app").getBoundingClientRect();   // undo the page scale
+  const px = (e.clientX - r.left) / scale, py = (e.clientY - r.top) / scale;
+  d3.select("#tip").style("display","block").style("left",(px+12)+"px").style("top",(py+dy)+"px").html(html);
+}
+const hideTip = () => d3.select("#tip").style("display","none");
+
+// ---------------------------------------------------------------- render
+function render() {
+  const rows = rowsForYear();
+  const hidden = S.sel && !rows.some(d => d.c.id === S.sel);
+  d3.select("#count").text(`Showing ${rows.length} of ${C.filter(c => c.at.has(S.year)).length} countries`
+    + (hidden ? ` (${byId.get(S.sel).name} is hidden by the region filter)` : ""));
+  d3.select("#history").html("Your steps (click to go back): ").selectAll("span.chip").data(history).join("span")
+    .attr("class", (d,i) => "chip" + (i === history.length-1 ? " cur" : ""))
+    .text(d => [d.year, d.region !== "all" ? RN[d.region] : null,
+      d.band ? "income range" : null, d.sel ? byId.get(d.sel).name : null].filter(Boolean).join(", "))
+    .on("click", (e, d) => restore(d));
+
+  // A: keyed join, so each dot moves to its new place when the year changes
+  drawLegA();
+  gDots.selectAll("circle").data(rows, d => d.c.id).join(
+      enter => enter.append("circle").attr("r", 4).attr("cx", d => x(d.gdp)).attr("cy", d => y(d.lex)),
+      update => update, exit => exit.remove())
+    .on("mousemove", (e, d) => tip(e, `<b>${d.c.name}</b> (${RN[d.c.region]})<br>GDP per person: $${fmt(d.gdp)}<br>Life expectancy: ${d.lex} years`, 8))
+    .on("mouseleave", hideTip)
+    .on("click", (e, d) => select(d.c.id))
+    .transition().duration(T)
+    .attr("cx", d => x(d.gdp)).attr("cy", d => y(d.lex))
+    .attr("r", 4.2)
+    .attr("fill", d => d.c.id === S.sel ? FOCUS : CTX)
+    .attr("stroke", d => d.c.id === S.sel ? "#222" : "#fff")
+    .attr("stroke-width", d => d.c.id === S.sel ? 1.4 : 0.6)
+    .attr("opacity", d => d.c.id === S.sel ? 1 : inBand(d) ? 0.9 : 0.25);
+  gDots.selectAll("circle").filter(d => d.c.id === S.sel).raise();
+  const s = rows.find(d => d.c.id === S.sel);
+  selLabel.attr("display", s ? null : "none");
+  if (s) selLabel.transition().duration(T).attr("x", x(s.gdp) - 9).attr("y", y(s.lex) + 4).attr("text-anchor","end").text(s.c.name);
+  bandLabel.attr("display", S.band ? null : "none");
+  if (S.band) bandLabel.attr("x", (x(S.band[0]) + x(S.band[1])) / 2)
+    .text(`income range: $${fmt(Math.round(S.band[0]/100)*100)} to $${fmt(Math.round(S.band[1]/100)*100)}`);
+
+  // B: sorted bars; rows slide to their new rank instead of jumping
+  const inb = rows.filter(inBand).sort((a, b) => d3.ascending(a.lex, b.lex));
+  d3.select("#bTitle").text(S.band ? "B. Countries in your income range, shortest lives first" : "B. All countries in A, shortest lives first");
+  const more = inb.length > 11 ? " Scroll to see more." : "";
+  d3.select("#bInfo").text(!inb.length ? "No countries in this range. Pick a wider range in A, or press Reset."
+    : S.band ? `${inb.length} countries in this range in ${S.year}.${more}`
+    : `All ${inb.length} countries in ${S.year}. Drag across A to pick an income range.`);
+  d3.select("#bAxisLab").text(`Life expectancy in ${S.year} (years)`);
+  const bh = 18, svgB = d3.select("#bars").attr("height", Math.max(1, inb.length * bh + 4));
+  const g = svgB.selectAll("g.r").data(inb, d => d.c.id).join(enter => {
+    const g = enter.append("g").attr("class","r").style("cursor","pointer").attr("transform", (d, i) => `translate(0,${i*bh})`);
+    g.append("text").attr("class","leg").attr("x",bx(0)-6).attr("y",12).attr("text-anchor","end");
+    g.append("rect").attr("x",bx(0)).attr("y",3).attr("height",12);
+    g.append("text").attr("class","leg val").attr("y",12).attr("fill","#555");
+    return g; })
+    .on("click", (e, d) => select(d.c.id));
+  g.transition().duration(T).attr("transform", (d, i) => `translate(0,${i*bh})`);
+  g.select("text").text(d => d.c.name).attr("font-weight", d => d.c.id === S.sel ? "bold" : null);
+  g.select("rect").attr("width", d => bx(d.lex) - bx(0)).attr("fill", d => d.c.id === S.sel ? FOCUS : CTX)
+    .attr("opacity", d => d.c.id === S.sel ? 1 : 0.75);
+  g.select("text.val").attr("x", d => bx(d.lex) + 4).text(d => d.lex.toFixed(1));
+  svgB.selectAll("line.base").data([0]).join("line").attr("class","base").attr("x1",bx(0)).attr("x2",bx(0))
+    .attr("y1",0).attr("y2",inb.length*bh+4).attr("stroke","#555");
+
+  renderTime();
+}
+
+function renderTime() {
+  const c = byId.get(S.sel);
+  xt.domain(S.win);
+  const tk = d3.axisBottom(xt).ticks(Math.min(8, S.win[1]-S.win[0])).tickFormat(d3.format("d"));
+  gCx.call(tk); gDx.call(tk);
+  const showYear = S.year >= S.win[0] && S.year <= S.win[1];
+  yrC.attr("x", xt(S.year) - 3).attr("display", showYear ? null : "none");
+  yrD.attr("x", xt(S.year) - 3).attr("display", showYear ? null : "none");
+  if (!c) {
+    d3.select("#cTitle").text("C. Pick a country to compare it with its region over time");
+    d3.select("#dTitle").text("D. Pick a country to see the years its life expectancy fell");
+    lineSel.attr("d", null); lineReg.attr("d", null); gBars.selectAll("rect").remove(); legC.selectAll("*").remove(); yd.domain([-4, 4]); gDy.call(dAxis);
+    oLine.attr("d", null); return;
+  }
+  const reg = RN[c.region], nReg = C.filter(k => k.region === c.region).length;
+  d3.select("#cTitle").text(`C. How does ${c.name} compare with the ${reg} average?`);
+  d3.select("#dTitle").text(`D. When did ${c.name}'s life expectancy fall? (change from the year before)`);
+  const ser = c.years.map((yy, i) => ({year: yy, v: c.lex[i]})).filter(d => d.year >= S.win[0] && d.year <= S.win[1]);
+  const ra = regAvg[c.region].filter(d => d.year >= S.win[0] && d.year <= S.win[1]);
+  const ext = d3.extent([...ser, ...ra], d => d.v);
+  yc.domain([Math.floor(ext[0]/10)*10, Math.ceil(ext[1]/10)*10]);
+  gCy.call(d3.axisLeft(yc).ticks(5));
+  const ln = d3.line().x(d => xt(d.year)).y(d => yc(d.v)).defined(d => d.v != null);
+  lineReg.attr("d", ln(ra)); lineSel.attr("d", ln(ser));
+  legC.selectAll("*").remove();
+  [[FOCUS, c.name], [CTX, `${reg} average`], [null, `(average of ${nReg}`], [null, "countries)"]].forEach(([col, t], i) => {
+    if (col) legC.append("line").attr("x1",0).attr("x2",18).attr("y1",i*16-4).attr("y2",i*16-4).attr("stroke",col).attr("stroke-width",i ? 1.8 : 2.6).attr("stroke-dasharray", i ? "6 3" : null);
+    legC.append("text").attr("class","leg").attr("x",22).attr("y",i*16).text(t);
+  });
+  const ch = c.years.map((yy, i) => ({year: yy, v: i ? +(c.lex[i] - c.lex[i-1]).toFixed(1) : null}))
+    .filter(d => d.v !== null && d.v !== 0 && d.year >= S.win[0] && d.year <= S.win[1]);
+  // y range grows to fit the biggest change in the window (at least +-4), same distance up and down,
+  // so large crises are drawn at full length instead of being cut off
+  const lim = Math.max(4, Math.ceil(d3.max(ch, d => Math.abs(d.v)) || 0));
+  yd.domain([-lim, lim]); gDy.call(dAxis);
+  const bw = Math.max(1, wT / (S.win[1] - S.win[0] + 1) * 0.75);
+  gBars.selectAll("rect").data(ch, d => d.year).join("rect")
+    .attr("x", d => xt(d.year) - bw/2).attr("width", bw)
+    .attr("y", d => d.v > 0 ? yd(d.v) : yd(0)).attr("height", d => Math.abs(yd(d.v) - yd(0)))
+    .attr("fill", d => d.v < 0 ? FOCUS : CTX).attr("opacity", d => d.v < 0 ? 1 : 0.75)
+    .style("cursor", d => d.v < 0 ? "pointer" : null)
+    .on("click", (e, d) => { if (d.v < 0) { S.year = d.year; syncControls(); push(); render(); } })
+    .on("mousemove", (e, d) => tip(e, `<b>${d.year}</b>: ${d.v > 0 ? "+" : ""}${d.v} years from the year before`, -30))
+    .on("mouseleave", hideTip);
+  oLine.attr("d", d3.line().x(d => xo(d.year)).y(d => yo(d.v))(c.years.map((yy, i) => ({year: yy, v: c.lex[i]}))));
+}
+
+// ---------------------------------------------------------------- controls
+d3.select("#year").on("input", function() { S.year = +this.value; d3.select("#yearLabel").text(S.year); render(); })
+  .on("change", () => { push(); render(); });
+d3.select("#region").on("change", function() { S.region = this.value; push(); render(); });
+d3.select("#country").on("change", function() { const c = C.find(k => k.name === this.value); if (c) select(c.id); });
+d3.select("#reset").on("click", () => { Object.assign(S, {year: 2025, region: "all", band: null, sel: null, win: [1950, 2025]}); syncControls(); push(); render(); });
+
+d3.select(window).on("keydown", e => { if (e.key === "Escape" && S.band) { S.band = null; gBrush.call(brushA.move, null); push(); render(); } });
+
+// fit the 1280 x 800 layout to the browser window (laptop screen or projector)
+let scale = 1;
+function fit() { scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
+  d3.select("#app").style("transform", `scale(${scale})`); }
+d3.select(window).on("resize", fit); fit();
+
+// start: overview first, latest year, nothing selected
+gBO.call(brushO.move, S.win.map(xo));
+push(); render();
+
+// ---------------------------------------------------------------- set a state from the browser console (used for screenshots)
+window.setState = function (st) { Object.assign(S, st); syncControls(); history.length = 0;
+  (st.trail || []).forEach(t => history.push(t)); push(); render(); };
+</script>
+</body>
+</html>

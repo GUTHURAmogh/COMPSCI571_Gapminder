@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gapminder dashboard (Team 21)</title>
+<!-- Start page. Layout follows the dashboards lecture: read top left in a Z, the questions first,
+     the data notes at the bottom, no decoration, one screen. -->
+<style>
+  /* Colour: text only in dark greys that pass 4.5:1 on white (colour deck: small text needs luminance contrast).
+     No hue on this page: it has no data to highlight, so there is nothing to spend colour on.
+     The orange focus colour appears only inside the view previews, where it means the selected country. */
+  :root { --ink:#222; --mid:#595959; --line:#d0d0d0; --hover:#f2f2f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 1280px; margin: 0 auto; padding: 26px 36px 18px; }
+  h1 { font-size: 30px; margin: 0; }
+  .lead { font-size: 18px; margin: 8px 0 22px; }
+  .users { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 40px; row-gap: 0; }
+  /* subgrid lines up the names, questions and links across the three columns */
+  .user { display: grid; grid-row: span 5; grid-template-rows: subgrid; align-content: start; }
+  .open { justify-self: start; align-self: start; }
+  .user h2 { font-size: 20px; margin: 14px 0 4px; }
+  .user .who { font-size: 15px; color: var(--mid); margin: 0 0 12px; line-height: 1.4; }
+  a.preview { display: block; text-decoration: none; }
+  a.preview img, a.preview .empty { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); }
+  a.preview .empty { background: var(--hover); color: var(--mid); font-size: 15px; display: flex; align-items: center; justify-content: center; }
+  a.preview:hover img, a.preview:hover .empty { border-color: var(--ink); }
+  ol { margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.4; }
+  ol li { margin: 0 0 4px; }
+  ol a { display: flex; gap: 10px; padding: 5px 6px; margin-left: -6px; color: var(--ink); text-decoration: none; border-radius: 3px; }
+  ol a:hover { background: var(--hover); text-decoration: underline; }
+  ol a span.n { color: var(--mid); font-size: 15px; min-width: 26px; padding-top: 1px; }
+  .open { display: inline-block; margin-top: 8px; font-size: 17px; font-weight: bold; color: var(--ink); }
+  a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .about { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 12px; font-size: 14px; color: var(--mid); line-height: 1.6; }
+  .about b { color: var(--ink); }
+  @media (max-width: 900px) { .users { grid-template-columns: 1fr; row-gap: 32px; } .user { grid-row: auto; display: block; } }
+</style>
+<script>
+  // a view without a preview yet shows a plain grey box instead of a broken image
+  function noPreview(img) {
+    const d = document.createElement("div"); d.className = "empty"; d.textContent = "Preview not added yet";
+    img.replaceWith(d);
+  }
+</script>
+</head>
+<body>
+<main>
+  <h1>Gapminder dashboard</h1>
+  <p class="lead">Life expectancy, income and population for 193 countries, 1800 to 2025. Pick the question you want to answer.</p>
+
+  <div class="users">
+    <section class="user">
+      <a class="preview" href="views/analyst/index.html" aria-label="Open the public health analyst view">
+        <img src="views/analyst/preview.png" alt="Preview of the public health analyst view" onerror="noPreview(this)"></a>
+      <h2>User 1: Public health policy analyst</h2>
+      <p class="who">Finds countries whose health falls behind their income.</p>
+      <ol>
+        <li><a href="views/analyst/index.html"><span class="n">1.1</span><span>Which countries live shorter lives than others with a similar income?</span></a></li>
+        <li><a href="views/analyst/index.html"><span class="n">1.2</span><span>In which years did a country's life expectancy go down?</span></a></li>
+        <li><a href="views/analyst/index.html"><span class="n">1.3</span><span>How does a country compare with its region's average?</span></a></li>
+      </ol>
+      <a class="open" href="views/analyst/index.html">Open the analyst view</a>
+    </section>
+
+    <section class="user">
+      <a class="preview" href="views/economics/index.html" aria-label="Open the economics view">
+        <img src="views/economics/preview.png" alt="Preview of the economics view" onerror="noPreview(this)"></a>
+      <h2>User 2: Economics student or researcher</h2>
+      <p class="who">Studies how wealth and health are linked, and who is catching up.</p>
+      <ol>
+        <li><a href="views/economics/index.html"><span class="n">2.1</span><span>Do richer countries also live longer, in every world region?</span></a></li>
+        <li><a href="views/economics/index.html"><span class="n">2.2</span><span>Is the gap between the richest and poorest countries getting smaller?</span></a></li>
+        <li><a href="views/economics/index.html"><span class="n">2.3</span><span>Which countries grew their GDP per capita the fastest?</span></a></li>
+      </ol>
+      <a class="open" href="views/economics/index.html">Open the economics view</a>
+    </section>
+
+    <section class="user">
+      <a class="preview" href="views/teacher/index.html" aria-label="Open the geography teacher view">
+        <img src="views/teacher/preview.png" alt="Preview of the geography teacher view" onerror="noPreview(this)"></a>
+      <h2>User 3: Geography teacher</h2>
+      <p class="who">Shows students how the world has changed since 1800.</p>
+      <ol>
+        <li><a href="views/teacher/index.html"><span class="n">3.1</span><span>How has the world changed in wealth and health since 1800?</span></a></li>
+        <li><a href="views/teacher/index.html"><span class="n">3.2</span><span>Where is our country compared with the rest of the world?</span></a></li>
+        <li><a href="views/teacher/index.html"><span class="n">3.3</span><span>Which world regions have the most people, and how has that changed?</span></a></li>
+      </ol>
+      <a class="open" href="views/teacher/index.html">Open the teacher view</a>
+    </section>
+  </div>
+
+  <div class="about">
+    <b>Data:</b> Gapminder Fast Track (gapminder.org/data). Life expectancy in years, income as GDP per person (in 2021 dollars, adjusted for living costs) and population,
+    one value per country per year. Countries are grouped into four world regions: Africa, Americas, Asia and Europe.
+    <b>Limits:</b> each number is a single estimate with no error range, and we left out years after 2025 because they are forecasts.
+    <b>Use:</b> works offline in any modern browser. Team 21, COMPSCI 571, Fall 2026.
+  </div>
+</main>
+</body>
+</html>

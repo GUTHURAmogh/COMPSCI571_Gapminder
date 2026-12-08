@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gapminder | Geography Teacher Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="dashboard">
+
+  <header>
+    <a class="back-link" href="../../index.html">Back to all users</a>
+    <div class="eyebrow">COMPSCI 571 · Team 21</div>
+    <h1>Gapminder Dashboard: Geography Teacher View</h1>
+    <p class="subtitle">
+      Explore wealth, health and population across
+      countries and regions from 1800 to 2025.
+    </p>
+  </header>
+
+  <section class="controls" aria-label="Dashboard controls">
+
+    <div class="control-group">
+      <label for="countrySearch">Find a country</label>
+      <input id="countrySearch" list="countryList"
+             placeholder="Search country..."
+             autocomplete="off" disabled>
+      <datalist id="countryList"></datalist>
+    </div>
+
+    <div class="control-group year-control">
+      <label for="yearSlider">
+        Selected year: <strong id="yearValue">2025</strong>
+      </label>
+
+      <div class="slider-row">
+        <button id="playButton" disabled>Play</button>
+
+        <input id="yearSlider" type="range"
+               min="1800" max="2025"
+               value="2025" step="1" disabled>
+      </div>
+
+      <div class="range-labels">
+        <span>1800</span>
+        <span>2025</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <span class="control-label">Region filter</span>
+      <div id="regionFilters"></div>
+    </div>
+
+    <button id="resetButton" disabled>Reset</button>
+
+  </section>
+
+  <div id="status" class="status" role="status">
+    Loading Gapminder data...
+  </div>
+
+  <section class="chart-grid">
+
+    <article class="panel">
+      <h2>A. How do wealth, health and population compare?</h2>
+      <p class="description">
+        Each bubble represents a country.
+        Bubble area represents population.
+        Click a country to explore its historical trends.
+      </p>
+
+      <svg id="bubbleChart"
+           role="group"
+           aria-label="Country wealth and health scatterplot">
+      </svg>
+
+      <div id="populationLegend"></div>
+      <div id="selectedSummary" class="summary"></div>
+    </article>
+
+    <article class="panel">
+      <h2>B. Country versus region</h2>
+
+      <p class="description" id="comparisonSubtitle">
+        Select a country to compare its historical development.
+      </p>
+
+      <div id="comparisonEmpty" class="empty-state">
+        Select a country using the search box
+        or by clicking a bubble.
+      </div>
+
+      <div id="comparisonCharts" hidden>
+
+        <h3>GDP per capita</h3>
+        <svg id="gdpChart"
+             aria-label="GDP per capita comparison"></svg>
+
+        <h3>Life expectancy</h3>
+        <svg id="lifeChart"
+             aria-label="Life expectancy comparison"></svg>
+
+        <div class="comparison-legend">
+          <span><i class="solid-line"></i> Selected country</span>
+          <span><i class="dashed-line"></i> Region average</span>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel wide-panel">
+      <h2>C. How has regional population changed?</h2>
+
+      <p class="description">
+        Select a regional population line or its legend
+        to highlight the corresponding countries in View A.
+      </p>
+
+      <svg id="populationChart"
+           role="group"
+           aria-label="Regional population trends"></svg>
+    </article>
+
+  </section>
+
+  <footer>
+    <strong>Source:</strong>
+    <a href="https://www.gapminder.org/data/"
+       target="_blank" rel="noopener">Gapminder Fast Track</a>.
+    Historical values may include estimates and recent values
+    may include projections. Regional averages are unweighted
+    means of available country values for each indicator.
+    Population totals sum available country populations.
+    Coverage may vary across years.
+  </footer>
+
+</main>
+
+<div id="tooltip" role="tooltip" hidden></div>
+
+<script src="d3.min.js"></script>
+<script src="data.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
