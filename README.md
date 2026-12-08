@@ -2,6 +2,8 @@
 
 COMPSCI 571, Fall 2026, Team 21: Kinjal Pandey, Amogh Guthur, Hritwik Goklaney
 
+**Live dashboard:** https://guthuramogh.github.io/COMPSCI571_Gapminder/
+
 This is our final project. It's an interactive dashboard of life expectancy, GDP per capita and population for 193 countries from 1800 to 2025. We built one view for each of the three users from our Deliverables 1 and 2, kept in the same order:
 
 1. a public health policy analyst
@@ -9,6 +11,10 @@ This is our final project. It's an interactive dashboard of life expectancy, GDP
 3. a geography teacher
 
 ## Running it
+
+**Online:** open https://guthuramogh.github.io/COMPSCI571_Gapminder/ in any browser. It's hosted on GitHub Pages, so there's nothing to download.
+
+**Offline:**
 
 1. Unzip the folder.
 2. Open `index.html` in Chrome, Firefox, Edge or Safari.
